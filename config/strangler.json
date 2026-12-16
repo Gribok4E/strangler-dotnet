@@ -1,0 +1,8 @@
+{
+  "Strangler": {
+    "Routes": {
+      "invoices-read": { "Mode": "Legacy", "NewPercent": 100, "NewCluster": "invoices" },
+      "invoices-write": { "Mode": "Legacy", "NewPercent": 100, "NewCluster": "invoices" }
+    }
+  }
+}
