@@ -353,7 +353,6 @@ Run each `dotnet run` in its own terminal, with the variable set. The gateway is
 - The shadow copy runs a moment after the legacy call. A write between the two shows up as a false mismatch.
 - The SQL Server image tag is written in `docker-compose.yml` and in the test fixture. Update both together.
 - While the database is down, the readiness probe of the new service logs one error line per probe.
-- The workflows pin actions by version tag, not by commit.
 - Shadow difference logs contain response values. Set `Shadow:LogValues` to `false` when responses hold personal data.
 - Shadow counters live in memory and start at zero with the gateway. There are no metrics or traces.
 - A rollback by file takes up to about 10 seconds in Docker, because mounted files are polled every 4 seconds.
