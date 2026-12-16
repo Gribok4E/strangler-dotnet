@@ -55,7 +55,7 @@ public sealed class StranglerMiddleware(
             logger.LogWarning(
                 "Proxy call to {Side} failed on {Method} {Path} [{RouteId}]: {Error} {Reason}",
                 context.Response.Headers[ServedByHeader].ToString(),
-                context.Request.Method,
+                LogText.Clean(context.Request.Method),
                 LogText.Clean(context.Request.Path),
                 routeId,
                 failure.Error,
@@ -90,7 +90,7 @@ public sealed class StranglerMiddleware(
             stats.CountSkipped();
             logger.LogWarning(
                 "Shadow comparison skipped on {Method} {Path} [{RouteId}]: the legacy response is encoded or larger than {MaxBodyBytes} bytes",
-                request.Method,
+                LogText.Clean(request.Method),
                 LogText.Clean(request.Path),
                 routeId,
                 shadowOptions.Value.MaxBodyBytes);
@@ -117,7 +117,7 @@ public sealed class StranglerMiddleware(
         if (!queue.TryEnqueue(job))
         {
             stats.CountDropped();
-            logger.LogWarning("Shadow queue is full, comparison dropped on {Method} {Path} [{RouteId}]", request.Method, LogText.Clean(request.Path), routeId);
+            logger.LogWarning("Shadow queue is full, comparison dropped on {Method} {Path} [{RouteId}]", LogText.Clean(request.Method), LogText.Clean(request.Path), routeId);
         }
     }
 }
