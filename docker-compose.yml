@@ -1,0 +1,92 @@
+name: strangler-dotnet
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-Strangler_dev_1}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:14332:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+    platform: linux/amd64
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-Strangler_dev_1}
+    volumes:
+      - ./db:/db:ro
+    entrypoint: ["/bin/bash", "-c", "for script in /db/*.sql; do /opt/mssql-tools18/bin/sqlcmd -C -b -S sqlserver -U sa -P \"$$MSSQL_SA_PASSWORD\" -i \"$$script\" || exit 1; done"]
+    restart: "no"
+
+  legacy:
+    build:
+      context: .
+      target: legacy
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__Billing: Server=sqlserver,1433;Database=Billing;User Id=sa;Password=${MSSQL_SA_PASSWORD:-Strangler_dev_1};TrustServerCertificate=True
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  invoices:
+    build:
+      context: .
+      target: invoices
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__Billing: Server=sqlserver,1433;Database=Billing;User Id=sa;Password=${MSSQL_SA_PASSWORD:-Strangler_dev_1};TrustServerCertificate=True
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  gateway:
+    build:
+      context: .
+      target: gateway
+    depends_on:
+      legacy:
+        condition: service_healthy
+      invoices:
+        condition: service_healthy
+    environment:
+      ReverseProxy__Clusters__legacy__Destinations__legacy__Address: http://legacy:8080
+      ReverseProxy__Clusters__invoices__Destinations__invoices__Address: http://invoices:8080
+      Strangler__SwitchFile: /app/config/strangler.json
+      DOTNET_USE_POLLING_FILE_WATCHER: "true"
+    volumes:
+      - ./config:/app/config:ro
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8082:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  sqlserver-data:

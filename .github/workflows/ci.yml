@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Check formatting
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Unit tests
+        run: dotnet test --project tests/Strangler.UnitTests --configuration Release --no-build
+
+      - name: Integration, parity and gateway tests
+        run: dotnet test --project tests/Strangler.IntegrationTests --configuration Release --no-build
+
+  image:
+    name: Build image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [legacy, invoices, gateway]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  compose:
+    name: Compose smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Start the stack
+        run: docker compose up --build --wait --wait-timeout 600
+
+      - name: Call legacy and the new service through the gateway
+        run: |
+          set -euo pipefail
+          curl -fsS -D - -o /dev/null http://127.0.0.1:8082/api/invoices/1 | grep -i '^x-served-by: legacy'
+          sed -i 's/"Mode": "Legacy"/"Mode": "New"/g' config/strangler.json
+          for attempt in $(seq 1 30); do
+            if curl -fsS -D - -o /dev/null http://127.0.0.1:8082/api/invoices/1 | grep -qi '^x-served-by: new'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The gateway did not switch to the new service" >&2
+          exit 1
+
+      - name: Show logs
+        if: always()
+        run: docker compose logs --no-color
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes
