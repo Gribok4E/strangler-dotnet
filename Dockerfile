@@ -16,8 +16,8 @@ RUN dotnet publish src/Gateway/Gateway.csproj -c Release -a $TARGETARCH --no-res
     && dotnet publish src/Legacy.App/Legacy.App.csproj -c Release -a $TARGETARCH --no-restore -o /app/legacy
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl libgssapi-krb5-2 \
+RUN apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends curl libgssapi-krb5-2 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 EXPOSE 8080
