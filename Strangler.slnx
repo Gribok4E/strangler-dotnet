@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Gateway/Gateway.csproj" />
+    <Project Path="src/Invoices.Service/Invoices.Service.csproj" />
+    <Project Path="src/Legacy.App/Legacy.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Strangler.IntegrationTests/Strangler.IntegrationTests.csproj" />
+    <Project Path="tests/Strangler.UnitTests/Strangler.UnitTests.csproj" />
+  </Folder>
+</Solution>
