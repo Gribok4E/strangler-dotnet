@@ -12,7 +12,7 @@ public static class StranglerOptionsReader
     public static StranglerOptions Read(IConfiguration section, List<string> errors)
     {
         var options = new StranglerOptions();
-        AddUnknownKeys(section, SectionKeys, StranglerOptions.SectionName, errors);
+        CheckKeys(section, SectionKeys, StranglerOptions.SectionName, errors);
 
         if (section.GetSection(nameof(StranglerOptions.Routes)).Value is { Length: > 0 } routesValue)
         {
@@ -33,7 +33,7 @@ public static class StranglerOptionsReader
                 errors.Add($"{prefix} must be an object with Mode, NewPercent and NewCluster, not the value '{route.Value}'.");
             }
 
-            AddUnknownKeys(route, RouteKeys, prefix, errors);
+            CheckKeys(route, RouteKeys, prefix, errors);
 
             if (route[nameof(RouteSwitch.Mode)] is { } mode)
             {
@@ -65,13 +65,18 @@ public static class StranglerOptionsReader
         return options;
     }
 
-    private static void AddUnknownKeys(IConfiguration section, string[] known, string prefix, List<string> errors)
+    private static void CheckKeys(IConfiguration section, string[] known, string prefix, List<string> errors)
     {
         foreach (var child in section.GetChildren())
         {
             if (!known.Contains(child.Key, StringComparer.OrdinalIgnoreCase))
             {
                 errors.Add($"{prefix}:{child.Key} is not a known setting.");
+            }
+            else if (child.Value is null && !child.Key.Equals(nameof(StranglerOptions.Routes), StringComparison.OrdinalIgnoreCase)
+                && !child.Key.Equals("SwitchFile", StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add($"{prefix}:{child.Key} must have a value.");
             }
         }
     }
