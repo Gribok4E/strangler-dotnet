@@ -39,8 +39,6 @@ public sealed class SwitchFile
         return new SwitchFile(fullPath);
     }
 
-    /// <summary>Returns why the file cannot be used right now, or null when it can.</summary>
-    /// <remarks>A file that never existed is fine: the switches then come from the other configuration sources. A file that was read before and is now gone or broken is a problem, and stays one until it is fixed.</remarks>
     /// <summary>Finds content that the configuration reader would drop without an error: a value that is not an object where one is needed, a null, a list, or a key that is written twice.</summary>
     public static string? FindShapeProblem(JsonElement element, string name, bool isScalarAllowed)
     {
@@ -69,6 +67,8 @@ public sealed class SwitchFile
         }
     }
 
+    /// <summary>Returns why the file cannot be used right now, or null when it can.</summary>
+    /// <remarks>A file that never existed is fine: the switches then come from the other configuration sources. A file that was read before and is now gone or broken is a problem, and stays one until it is fixed.</remarks>
     public string? FindProblem()
     {
         if (_path is null)

@@ -29,6 +29,35 @@ public class StranglerOptionsReaderTests
         Assert.Equal("invoices", options.Routes["invoices-write"].NewCluster);
     }
 
+    [Theory]
+    [InlineData("""{"Routes":{"invoices-read":{"NewPercent":{}}}}""", "Routes:invoices-read:NewPercent")]
+    [InlineData("""{"Routes":{"invoices-read":{"Mode":{}}}}""", "Routes:invoices-read:Mode")]
+    [InlineData("""{"Routes":{"invoices-read":{"NewCluster":{}}}}""", "Routes:invoices-read:NewCluster")]
+    [InlineData("""{"StickyHeader":{}}""", "StickyHeader")]
+    public void A_leaf_without_a_value_is_an_error(string json, string key)
+    {
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+        var section = new ConfigurationBuilder().AddJsonStream(stream).Build();
+        var errors = new List<string>();
+
+        StranglerOptionsReader.Read(section, errors);
+
+        Assert.Equal([$"Strangler:{key} must have a value."], errors);
+    }
+
+    [Fact]
+    public void An_empty_routes_object_is_valid()
+    {
+        using var stream = new MemoryStream("""{"Routes":{}}"""u8.ToArray());
+        var section = new ConfigurationBuilder().AddJsonStream(stream).Build();
+        var errors = new List<string>();
+
+        var options = StranglerOptionsReader.Read(section, errors);
+
+        Assert.Empty(errors);
+        Assert.Empty(options.Routes);
+    }
+
     [Fact]
     public void A_route_with_no_values_is_legacy()
     {
